@@ -32,6 +32,9 @@ npm-debug.log*
 # ── 临时/备份目录 ──
 temp/
 
+# ── 本机会话记忆数据库（由记忆插件生成，含个人内容，不入库）──
+.dsh-meow/
+
 # ── dsh-whalebook 构建产物（全部由 src/ 构建生成，不入仓库；克隆后先 npm run prepare:webm）──
 #   lib/                      tsdown bundle（lib/index.js、lib/client.js）+ tsc 声明（lib/types/*.d.ts，npm run types）
 #   runtime/electron-helper/shared-core.js  桌面共享纯逻辑（scripts/build-desktop-core.mjs 产出，window.PetShared）

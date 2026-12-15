@@ -49,6 +49,28 @@ export function resolveOpenTarget(siteUrl: string, desktopHost: boolean): OpenTa
 }
 
 /**
+ * 取交给 helper 的「打开站点」地址：旧宿主有 connection.authenticatedUrl（启动令牌换 Cookie），
+ * DSH 0.2.2-rc.2 起该方法随 Token Provider 迁移被移除；新宿主回落裸 origin（桌面形态走 dsh://，
+ * web 形态沿用浏览器已有会话 Cookie）。不让缺方法阻断 Helper 拉起。
+ *
+ * @param connection - 宿主 ctx.connection（老版本有 authenticatedUrl，新版本没有）。
+ * @param origin - 本进程 webServer 的裸 origin。
+ * @returns 带启动令牌的地址（可用时）或裸 origin。
+ */
+export function resolveSiteUrl(
+  connection: { authenticatedUrl?: (baseUrl: string) => string } | undefined,
+  origin: string,
+): string {
+  const authenticatedUrl = connection?.authenticatedUrl;
+  if (typeof authenticatedUrl !== 'function') return origin;
+  try {
+    return authenticatedUrl.call(connection, origin);
+  } catch {
+    return origin;
+  }
+}
+
+/**
  * 创建 Helper 进程的拉起与停止句柄：进程内宿主直接跳过，其余按需下载 Electron 后 spawn 并退避重试。
  */
 export function createDesktopSpawn(deps: DesktopSpawnInput) {
@@ -124,7 +146,7 @@ export function createDesktopSpawn(deps: DesktopSpawnInput) {
     // 的签名 Cookie，其余请求一律 401（默认浏览器没有该 authority 的 Cookie 时必然打不开）。
     // 令牌等价登录态：只经子进程环境变量递到 helper 内存，不落盘、不进日志；authority 必须保持
     // 127.0.0.1（与 localhost 算两套 Cookie），故传 origin 而不是另拼地址。
-    const siteUrl = ctx.connection.authenticatedUrl(origin);
+    const siteUrl = resolveSiteUrl(ctx.connection, origin);
     // 桌面渲染端也从同一份 handlePetRoute 拿成品配置（每只宠物一个局部小窗口；经管道，不走 HTTP——
     // DSH Desktop 2.0.3+ 会拦插件自拉进程的裸 HTTP 请求，浏览器访问闸门只放行带令牌的请求）
     const configUrl = `${origin}${ROUTE_PATH}/config`;

@@ -10,7 +10,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { resolveOpenTarget } from './plugin/desktop/spawn.ts';
+import { resolveOpenTarget, resolveSiteUrl } from './plugin/desktop/spawn.ts';
 
 /** 包内文件源码（守卫用；相对 src/host/ 解析） */
 const readSource = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -60,6 +60,31 @@ describe('resolveOpenTarget：形态判定', () => {
       resolveOpenTarget('http://127.0.0.1:3080/#token=test-only', false),
       'web',
       'dsh web 打开的是 DSH 站点，菜单应显示「打开网站」',
+    );
+  });
+});
+
+describe('resolveSiteUrl：旧/新 DSH connection 兼容', () => {
+  test('旧宿主有 authenticatedUrl 时沿用带令牌地址', () => {
+    assert.equal(
+      resolveSiteUrl({ authenticatedUrl: (base) => base + '/?token=test-only' }, 'http://127.0.0.1:3080'),
+      'http://127.0.0.1:3080/?token=test-only',
+    );
+  });
+
+  test('新宿主没有 authenticatedUrl 时回落裸 origin，且不抛错', () => {
+    assert.equal(resolveSiteUrl({}, 'http://127.0.0.1:3080'), 'http://127.0.0.1:3080');
+    assert.equal(resolveSiteUrl(undefined, 'http://127.0.0.1:3080'), 'http://127.0.0.1:3080');
+    assert.equal(
+      resolveSiteUrl(
+        {
+          authenticatedUrl: () => {
+            throw new Error('removed');
+          },
+        },
+        'http://127.0.0.1:3080',
+      ),
+      'http://127.0.0.1:3080',
     );
   });
 });
